@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Age Calculator — Exhaustive Test Ready</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #8f0771, #c57bf0);
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            color: #222;
+        }
+        
+        .container {
+            background: #fff;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+            width: 100%;
+            max-width: 420px;
+            text-align: center;
+        }
+        
+        h2 {
+            color: #444;
+            margin: 0 0 10px;
+        }
+        
+        .option {
+            margin: 12px 0;
+            padding: 12px;
+            border: 2px dashed #d84937;
+            border-radius: 12px;
+            background: #f9f9f9;
+        }
+        
+        label {
+            display: block;
+            margin: 6px 0 2px;
+            font-weight: 600;
+            color: #015e2b;
+            font-size: 13px;
+            text-align: left;
+        }
+        
+        input {
+            width: 100%;
+            padding: 8px;
+            border-radius: 6px;
+            border: 1px solid #442003ea;
+            margin-bottom: 8px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+        
+        .row {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .row input {
+            flex: 1;
+        }
+        
+        button {
+            background: linear-gradient(45deg, #d81888, #264db8);
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            margin: 6px 4px;
+        }
+        
+        .reset-btn {
+            background: linear-gradient(45deg, #ff416c, #ff4b2b);
+        }
+        
+        #result {
+            margin-top: 12px;
+            font-weight: 700;
+            color: #333;
+            min-height: 34px;
+        }
+        
+        #test-output {
+            margin-top: 14px;
+            text-align: left;
+            font-family: monospace;
+            white-space: pre-wrap;
+            background: #f4f4f4;
+            padding: 10px;
+            border-radius: 8px;
+            max-height: 260px;
+            overflow: auto;
+            color: #111;
+        }
+        
+        .confetti {
+            position: fixed;
+            width: 8px;
+            height: 8px;
+            top: -10px;
+            animation: fall 3s linear forwards;
+            z-index: 1000;
+        }
+        
+        @keyframes fall {
+            to {
+                transform: translateY(100vh) rotate(720deg);
+                opacity: 0;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h2>🌟 Age Calculator 🌟</h2>
+
+        <div class="option">
+            <div class="row">
+                <div style="flex:1">
+                    <label for="day">Day</label>
+                    <input id="day" type="number" placeholder="DD" min="1" max="31" />
+                </div>
+                <div style="flex:1">
+                    <label for="month">Month</label>
+                    <input id="month" type="number" placeholder="MM" min="1" max="12" />
+                </div>
+                <div style="flex:1">
+                    <label for="year">Year</label>
+                    <input id="year" type="number" placeholder="YYYY" min="1000" max="9999" />
+                </div>
+            </div>
+
+            <div style="margin-top:8px">
+                <button onclick="onCalculateClick()">Calculate</button>
+                <button class="reset-btn" onclick="resetForm()">Reset</button>
+            </div>
+        </div>
+
+        <div id="result"></div>
+
+        <h3 style="margin-top:14px">🧪 Tests</h3>
+        <div style="margin-bottom:8px">Use exhaustive test to verify every calendar date (1900 → current year)</div>
+        <div>
+            <button onclick="runQuickTests()">Run Quick Tests</button>
+            <button onclick="runExhaustiveTests()">Run Exhaustive Tests</button>
+        </div>
+
+        <div id="test-output" aria-live="polite"></div>
+    </div>
+
+    <script>
+        /* --------------------------
+                                                   Helpers: validation & compute
+                                                   -------------------------- */
+
+        function toInt(v) {
+            // Use base 10 explicitly
+            return Number.isFinite(v) ? v : (v === "" || v === null || v === undefined) ? NaN : parseInt(String(v), 10);
+        }
+
+        function isValidDateYMD(y, m, d) {
+            // m must be 1..12
+            if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return false;
+            if (m < 1 || m > 12) return false;
+            // days in month
+            const daysInMonth = new Date(y, m, 0).getDate(); // last day of month m
+            if (d < 1 || d > daysInMonth) return false;
+            // double-check via Date object (protects against rollovers)
+            const dt = new Date(y, m - 1, d);
+            return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+        }
+
+        /**
+         * computeAge(birthDate, today) -> {years, months, days}
+         * Returns numbers (never negative) for valid birthDate <= today.
+         */
+        function computeAge(birthDate, today = new Date()) {
+            if (!(birthDate instanceof Date) || isNaN(birthDate)) throw new Error('Invalid birthDate');
+            if (birthDate > today) throw new Error('Birthdate in future');
+
+            let years = today.getFullYear() - birthDate.getFullYear();
+            let months = today.getMonth() - birthDate.getMonth();
+            let days = today.getDate() - birthDate.getDate();
+
+            if (days < 0) {
+                months--;
+                // last day of previous month relative to today
+                const lastDayPrevMonth = new Date(today.getFullYear(), today.getMonth(), 0).getDate();
+                days += lastDayPrevMonth;
+            }
+            if (months < 0) {
+                years--;
+                months += 12;
+            }
+            if (years < 0) throw new Error('Computed negative years');
+
+            return {
+                years,
+                months,
+                days
+            };
+        }
+
+        /* --------------------------
+           UI: animation
+           -------------------------- */
+
+        function animateValue(element, start, end, duration, label, color) {
+            // handle zero-range immediately (avoid division by zero)
+            if (start === end) {
+                element.innerHTML = `<span style="color:${color}">${end}</span> ${label}`;
+                return;
+            }
+            let range = end - start;
+            let current = start;
+            let increment = range > 0 ? 1 : -1;
+            // safe stepTime (ms)
+            let stepTime = Math.max(10, Math.floor(Math.abs(duration / range)));
+            let timer = setInterval(() => {
+                current += increment;
+                element.innerHTML = `<span style="color:${color}">${current}</span> ${label}`;
+                if (current === end) clearInterval(timer);
+            }, stepTime);
+        }
+
+        /* --------------------------
+           UI: show & calculate
+           -------------------------- */
+
+        function showResult(y, m, d) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = '🎂 Your Age: <br>';
+            const ySpan = document.createElement('span');
+            const mSpan = document.createElement('span');
+            const dSpan = document.createElement('span');
+            resultDiv.appendChild(ySpan);
+            resultDiv.appendChild(document.createTextNode(' , '));
+            resultDiv.appendChild(mSpan);
+            resultDiv.appendChild(document.createTextNode(' , '));
+            resultDiv.appendChild(dSpan);
+
+            animateValue(ySpan, 0, y, 700, 'Years', '#6a11cb');
+            animateValue(mSpan, 0, m, 700, 'Months', '#2575fc');
+            animateValue(dSpan, 0, d, 700, 'Days', '#ff416c');
+
+            launchConfetti();
+        }
+
+        function onCalculateClick() {
+            const d = toInt(document.getElementById('day').value);
+            const m = toInt(document.getElementById('month').value);
+            const y = toInt(document.getElementById('year').value);
+
+            if (!Number.isInteger(d) || !Number.isInteger(m) || !Number.isInteger(y)) {
+                document.getElementById('result').innerText = '⚠ Please enter all fields!';
+                return;
+            }
+
+            // strict pre-check using days-in-month + Date-match
+            if (!isValidDateYMD(y, m, d)) {
+                document.getElementById('result').innerText = '⚠ Invalid date!';
+                return;
+            }
+
+            const bd = new Date(y, m - 1, d);
+            if (bd > new Date()) {
+                document.getElementById('result').innerText = '⚠ Future date not allowed!';
+                return;
+            }
+
+            // compute & show
+            try {
+                const {
+                    years,
+                    months,
+                    days
+                } = computeAge(bd, new Date());
+                showResult(years, months, days);
+            } catch (err) {
+                document.getElementById('result').innerText = '⚠ Calculation error: ' + err.message;
+            }
+        }
+
+        function resetForm() {
+            document.getElementById('day').value = '';
+            document.getElementById('month').value = '';
+            document.getElementById('year').value = '';
+            document.getElementById('result').innerHTML = '';
+        }
+
+        /* --------------------------
+           Confetti (simple DOM squares)
+           -------------------------- */
+        function launchConfetti() {
+            for (let i = 0; i < 25; i++) {
+                const c = document.createElement('div');
+                c.className = 'confetti';
+                c.style.left = (Math.random() * 100) + 'vw';
+                c.style.backgroundColor = ['#ff416c', '#2575fc', '#6a11cb', '#ffcc00', '#00e676'][Math.floor(Math.random() * 5)];
+                c.style.animationDuration = (2 + Math.random() * 2) + 's';
+                document.body.appendChild(c);
+                setTimeout(() => c.remove(), 3000);
+            }
+        }
+
+        /* --------------------------
+           TESTING: quick + exhaustive
+           -------------------------- */
+
+        function runQuickTests() {
+            const cases = [{
+                d: 29,
+                m: 2,
+                y: 2000,
+                expected: 'valid'
+            }, {
+                d: 29,
+                m: 2,
+                y: 2001,
+                expected: 'invalid'
+            }, {
+                d: 31,
+                m: 4,
+                y: 2002,
+                expected: 'invalid'
+            }, {
+                d: 14,
+                m: 9,
+                y: 2002,
+                expected: 'valid'
+            }, {
+                d: 14,
+                m: 9,
+                y: 2000,
+                expected: 'valid'
+            }, {
+                d: (new Date()).getDate(),
+                m: (new Date()).getMonth() + 1,
+                y: (new Date()).getFullYear(),
+                expected: 'valid'
+            }, {
+                d: 20,
+                m: 9,
+                y: 2025,
+                expected: 'future'
+            }, ];
+
+            let out = '';
+            for (const tc of cases) {
+                const valid = isValidDateYMD(tc.y, tc.m, tc.d);
+                if (!valid) {
+                    out += `${tc.d}/${tc.m}/${tc.y} → INVALID (expected: ${tc.expected})\n`;
+                    continue;
+                }
+                const bd = new Date(tc.y, tc.m - 1, tc.d);
+                if (bd > new Date()) {
+                    out += `${tc.d}/${tc.m}/${tc.y} → FUTURE (expected: ${tc.expected})\n`;
+                    continue;
+                }
+                try {
+                    const {
+                        years,
+                        months,
+                        days
+                    } = computeAge(bd, new Date());
+                    out += `${tc.d}/${tc.m}/${tc.y} → OK: ${years}y ${months}m ${days}d (expected: ${tc.expected})\n`;
+                } catch (e) {
+                    out += `${tc.d}/${tc.m}/${tc.y} → ERROR: ${e.message}\n`;
+                }
+            }
+            document.getElementById('test-output').innerText = out;
+            console.log(out);
+        }
+
+        /**
+         * Run exhaustive test over all calendar dates in range [startYear .. currentYear]
+         * Reports any date for which:
+         *  - isValidDateYMD() is true but computeAge returns invalid (negative) values
+         *  - OR computeAge throws unexpectedly
+         */
+        function runExhaustiveTests(startYear = 1900) {
+            const currentYear = (new Date()).getFullYear();
+            const today = new Date();
+            let problems = [];
+            let totalValid = 0;
+            for (let y = startYear; y <= currentYear; y++) {
+                for (let m = 1; m <= 12; m++) {
+                    const daysInMonth = new Date(y, m, 0).getDate();
+                    for (let d = 1; d <= daysInMonth; d++) {
+                        // valid calendar date by construction
+                        const bd = new Date(y, m - 1, d);
+                        // skip future dates
+                        if (bd > today) continue;
+                        totalValid++;
+                        try {
+                            const {
+                                years,
+                                months,
+                                days
+                            } = computeAge(bd, today);
+                            // verify ranges
+                            if (!Number.isInteger(years) || !Number.isInteger(months) || !Number.isInteger(days) ||
+                                years < 0 || months < 0 || days < 0 || months > 11) {
+                                problems.push({
+                                    date: `${d}/${m}/${y}`,
+                                    reason: `bad ranges -> ${years}y ${months}m ${days}d`
+                                });
+                                // stop early if too many problems
+                                if (problems.length > 200) break;
+                            }
+                        } catch (err) {
+                            problems.push({
+                                date: `${d}/${m}/${y}`,
+                                reason: 'exception: ' + String(err.message)
+                            });
+                            if (problems.length > 200) break;
+                        }
+                    }
+                    if (problems.length > 200) break;
+                }
+                if (problems.length > 200) break;
+            }
+
+            // Also explicitly check the troublesome date 14/9/2000
+            let explicit = '';
+            try {
+                const sd = {
+                    d: 14,
+                    m: 9,
+                    y: 2000
+                };
+                const ok = isValidDateYMD(sd.y, sd.m, sd.d);
+                explicit += `Explicit check 14/9/2000: valid? ${ok}\n`;
+                if (ok) {
+                    const a = computeAge(new Date(2000, 8, 14), today);
+                    explicit += `Computed: ${a.years}y ${a.months}m ${a.days}d\n`;
+                }
+            } catch (e) {
+                explicit += `Explicit check error: ${e}\n`;
+            }
+
+            const out = [];
+            out.push(`Exhaustive test: checked ${totalValid} valid past calendar dates (from ${startYear} to ${currentYear}).`);
+            if (problems.length === 0) {
+                out.push('✅ No problems found.');
+            } else {
+                out.push(`❌ Problems found: ${problems.length}. Showing first 200:`);
+                problems.slice(0, 200).forEach(p => out.push(`${p.date} -> ${p.reason}`));
+            }
+            out.push('---');
+            out.push(explicit);
+
+            document.getElementById('test-output').innerText = out.join('\n');
+            console.log(out.join('\n'));
+        }
+    </script>
+</body>
+
+</html>
